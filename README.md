@@ -46,7 +46,7 @@ cmake --build "$BUILD_DIR/core"
 ctest --test-dir "$BUILD_DIR/core" --output-on-failure
 ```
 
-macOS版は `libcocoa`（MIT）のコミット `5afc0bc2daed68620230f702a90c052d1b30e088` とAccessKit C 0.23.0（Apache-2.0またはMIT）で確認しました。公式ZIPのSHA-256は `dd2f84f51bea0bcf01270a7505b2b85a7945d40d703b6f479d64963accb4b95d` です。CMakeは展開したヘッダーとmacOS用静的アーカイブを個別のハッシュで検証します。再配布ではパッケージに含まれる `LICENSE-APACHE`、`LICENSE-MIT`、`LICENSE.chromium` を参照してください。次のコマンドでは `LIBCOCOA_PREFIX` にインストール先、`ACCESSKIT_PREFIX` に展開先を指定します。 [公式配布物](https://github.com/AccessKit/accesskit-c/releases/tag/0.23.0) · [ハッシュ](cmake/accesskit-pin.cmake)
+macOS版は `libcocoa`（MIT）のコミット `2ac8e35e0bafe85c5b6bfb946b1096873da80e14` とAccessKit C 0.23.0（Apache-2.0またはMIT）で確認しました。公式ZIPのSHA-256は `dd2f84f51bea0bcf01270a7505b2b85a7945d40d703b6f479d64963accb4b95d` です。CMakeは展開したヘッダーとmacOS用静的アーカイブを個別のハッシュで検証します。再配布ではパッケージに含まれる `LICENSE-APACHE`、`LICENSE-MIT`、`LICENSE.chromium` を参照してください。次のコマンドでは `LIBCOCOA_PREFIX` にインストール先、`ACCESSKIT_PREFIX` に展開先を指定します。 [公式配布物](https://github.com/AccessKit/accesskit-c/releases/tag/0.23.0) · [ハッシュ](cmake/accesskit-pin.cmake)
 
 ```sh
 cmake -S . -B "$BUILD_DIR/macos" -DACCESSIBILITYBRIDGE_MACOS=ON \
@@ -61,6 +61,8 @@ open "$BUILD_DIR/macos/accessibilitybridge_demo.app"
 インストール後は `find_package(accessibilitybridge CONFIG REQUIRED)` でコアを使えます。macOS版では `COMPONENTS macos` を追加し `accessibilitybridge::macos` にリンクします。[Cのみの利用プロジェクト](tests/consumer/CMakeLists.txt) で同様に確認できます。macOS版の確認では `-DUSE_MACOS=ON` を指定します。
 
 macOS 15.8.3 arm64で共通コア、記録用バックエンド、macOS接続、移設した両パッケージをCTestで確認しました。外部AXではTree、操作不能な項目、チェック変更、子メニュー、遅延操作の破棄とEsc後のフォーカスを照合しました。VoiceOverを稼働させて外部AXで子メニューを開くと、字幕がサブメニューを認識し、Esc後に親項目とTreeへ戻りました。VoiceOverのキー操作だけで無効項目に移動し、子メニューを開く操作は未確認です。
+
+Macアダプターは、フォーカス先を含む階層のメニュー開閉と項目選択を `libcocoa` 経由でAppKitへ通知します。閉鎖はネイティブ要素の更新前に内側から、開く通知は更新後に外側から送ります。外部AXで親・子メニューを開いた順、2段階の閉鎖、親項目とTreeの行へのフォーカス復帰を確認しました。
 
 外部AXで行の `AXActionNames` を取得すると、AccessKit C 0.23.0のmacOS接続は `AXPick` と `AXPress` を返します。展開・折りたたみと `AXShowMenu` が必要なホストでは、`libcocoa` のキャンバスAXへ開閉状態・操作とメニュー表示のCコールバックを追加する案を比較します。デモはキーボードと押下可能なメニュー項目から操作できます。
 

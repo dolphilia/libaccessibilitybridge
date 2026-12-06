@@ -1,4 +1,5 @@
 #include <accessibilitybridge/macos.h>
+#include <libcocoa/canvas.h>
 #include <libcocoa/panels.h>
 #include "accesskit_tree.h"
 
@@ -8,7 +9,10 @@ struct ab_macos {
     ab_bridge *bridge;
     struct accesskit_macos_subclassing_adapter *native;
     libcocoa_ref view;
+    ab_id *menus;
+    size_t menu_count;
     size_t references;
+    bool focused;
 };
 
 typedef struct {
@@ -25,16 +29,45 @@ static struct accesskit_tree_update *make_update(void *opaque)
 
 static void dispose_native(ab_macos *adapter)
 {
+    libcocoa_ax_close_menu_focus(adapter->view, 0);
     if (adapter->native) accesskit_macos_subclassing_adapter_free(adapter->native);
     adapter->native = NULL;
     adapter->bridge = NULL;
     libcocoa_release(adapter->view);
     adapter->view = NULL;
+    free(adapter->menus);
+    adapter->menus = NULL;
+    adapter->menu_count = 0;
 }
 
 static void release(ab_macos *adapter)
 {
     if (--adapter->references == 0) free(adapter);
+}
+
+static void prepare_menu_focus(ab_macos *adapter)
+{
+    const ab_node *focused = adapter->focused ? ab_find(adapter->bridge, ab_focus(adapter->bridge)) : NULL;
+    size_t count = 0;
+    for (const ab_node *node = focused; node;
+         node = ab_find(adapter->bridge, node->parent)) {
+        if (node->role == AB_MENU) ++count;
+    }
+    ab_id *menus = count ? malloc(count * sizeof(*menus)) : NULL;
+    if (menus) {
+        size_t index = count;
+        for (const ab_node *node = focused; node; node = ab_find(adapter->bridge, node->parent)) {
+            if (node->role == AB_MENU) menus[--index] = node->id;
+        }
+    } else {
+        count = 0;
+    }
+    size_t keep = 0;
+    while (keep < count && keep < adapter->menu_count && menus[keep] == adapter->menus[keep]) ++keep;
+    libcocoa_ax_close_menu_focus(adapter->view, keep);
+    free(adapter->menus);
+    adapter->menus = menus;
+    adapter->menu_count = count;
 }
 
 static void changed(void *opaque, const ab_event *events, size_t count)
@@ -45,8 +78,17 @@ static void changed(void *opaque, const ab_event *events, size_t count)
         dispose_native(adapter);
         return;
     }
+    bool menus_changed = false;
+    for (size_t i = 0; i < count; ++i) {
+        if (events[i].changes & (AB_CHANGED_FOCUS | AB_CHANGED_MENU)) {
+            menus_changed = true;
+            break;
+        }
+    }
+    if (menus_changed) prepare_menu_focus(adapter);
     struct accesskit_macos_queued_events *pending =
         accesskit_macos_subclassing_adapter_update_if_active(adapter->native, make_update, adapter);
+    if (menus_changed) libcocoa_ax_sync_menu_focus(adapter->view, adapter->menu_count != 0);
     if (pending) accesskit_macos_queued_events_raise(pending);
 }
 
@@ -106,8 +148,11 @@ ab_macos *ab_macos_attach(ab_bridge *bridge, void *view, bool focused)
 void ab_macos_focus(ab_macos *adapter, bool focused)
 {
     if (!adapter || !adapter->native || !libcocoa_is_main_thread()) return;
+    adapter->focused = focused;
+    prepare_menu_focus(adapter);
     struct accesskit_macos_queued_events *pending =
         accesskit_macos_subclassing_adapter_update_view_focus_state(adapter->native, focused);
+    libcocoa_ax_sync_menu_focus(adapter->view, adapter->menu_count != 0);
     if (pending) accesskit_macos_queued_events_raise(pending);
 }
 
