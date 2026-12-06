@@ -15,6 +15,11 @@ typedef struct ab_macos ab_macos;
  * host window. AccessKit defers actions through the main queue. Removed IDs
  * and disconnected adapters are rechecked when the actions are delivered. */
 ab_macos *ab_macos_attach(ab_bridge *bridge, void *view, bool focused);
+
+/* Use libcocoa's native accessibility tree on a libcocoa canvas. This
+ * exposes outline disclosure and contextual menu actions on individual rows.
+ * Ownership, main-thread actions and detach follow the same contract. */
+ab_macos *ab_macos_attach_canvas(ab_bridge *bridge, void *canvas, bool focused);
 void ab_macos_focus(ab_macos *adapter, bool focused);
 ab_result ab_macos_detach(ab_macos *adapter);
 

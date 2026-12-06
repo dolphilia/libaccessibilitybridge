@@ -3,6 +3,7 @@
 #include <libcocoa/interface.h>
 #include <libcocoa/windows.h>
 #include <stdlib.h>
+#include <string.h>
 
 enum {
     ROOT = 1, TREE, PROJECT, SEQUENCE, SHOW, DETAILS, MENU, UNAVAILABLE, INCLUDE, SORT, SORT_MENU, BY_NAME
@@ -14,7 +15,7 @@ typedef struct {
     ab_macos *adapter;
     ab_id selected, focus, down, menu_origin;
     double width, height;
-    bool expanded, details, menu_open, sub_open;
+    bool expanded, details, menu_open, sub_open, use_accesskit;
 } demo;
 
 static void publish(demo *app)
@@ -205,7 +206,8 @@ static void start(void *opaque)
     if (!app->window || !app->canvas) exit(EXIT_FAILURE);
     publish(app);
     libcocoa_window_set_content(app->window, app->canvas);
-    app->adapter = ab_macos_attach(app->bridge, app->canvas, false);
+    app->adapter = app->use_accesskit ? ab_macos_attach(app->bridge, app->canvas, false)
+                                     : ab_macos_attach_canvas(app->bridge, app->canvas, false);
     if (!app->adapter) exit(EXIT_FAILURE);
     libcocoa_window_minimum(app->window, 420, 320);
     libcocoa_window_center(app->window);
@@ -225,9 +227,9 @@ static void stop(void *opaque)
     libcocoa_release(app->window);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
-    demo app = {0};
+    demo app = {.use_accesskit = argc > 1 && !strcmp(argv[1], "--accesskit")};
     const libcocoa_application_callbacks callbacks = {
         .quit_title = "Quit Accessibility Bridge", .quit_after_last_window = true,
         .start = start, .shutdown = stop, .context = &app,

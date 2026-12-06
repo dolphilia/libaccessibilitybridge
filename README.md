@@ -46,7 +46,7 @@ cmake --build "$BUILD_DIR/core"
 ctest --test-dir "$BUILD_DIR/core" --output-on-failure
 ```
 
-macOS版は `libcocoa`（MIT）のコミット `2ac8e35e0bafe85c5b6bfb946b1096873da80e14` とAccessKit C 0.23.0（Apache-2.0またはMIT）で確認しました。公式ZIPのSHA-256は `dd2f84f51bea0bcf01270a7505b2b85a7945d40d703b6f479d64963accb4b95d` です。CMakeは展開したヘッダーとmacOS用静的アーカイブを個別のハッシュで検証します。再配布ではパッケージに含まれる `LICENSE-APACHE`、`LICENSE-MIT`、`LICENSE.chromium` を参照してください。次のコマンドでは `LIBCOCOA_PREFIX` にインストール先、`ACCESSKIT_PREFIX` に展開先を指定します。 [公式配布物](https://github.com/AccessKit/accesskit-c/releases/tag/0.23.0) · [ハッシュ](cmake/accesskit-pin.cmake)
+macOS版は `libcocoa`（MIT）のコミット `2d02fe0c78bd881b0e81a8b42f4c78439860a56d` とAccessKit C 0.23.0（Apache-2.0またはMIT）で確認しました。公式ZIPのSHA-256は `dd2f84f51bea0bcf01270a7505b2b85a7945d40d703b6f479d64963accb4b95d` です。CMakeは展開したヘッダーとmacOS用静的アーカイブを個別のハッシュで検証します。再配布ではパッケージに含まれる `LICENSE-APACHE`、`LICENSE-MIT`、`LICENSE.chromium` を参照してください。次のコマンドでは `LIBCOCOA_PREFIX` にインストール先、`ACCESSKIT_PREFIX` に展開先を指定します。 [公式配布物](https://github.com/AccessKit/accesskit-c/releases/tag/0.23.0) · [ハッシュ](cmake/accesskit-pin.cmake)
 
 ```sh
 cmake -S . -B "$BUILD_DIR/macos" -DACCESSIBILITYBRIDGE_MACOS=ON \
@@ -64,7 +64,9 @@ macOS 15.8.3 arm64で共通コア、記録用バックエンド、macOS接続、
 
 Macアダプターは、フォーカス先を含む階層のメニュー開閉と項目選択を `libcocoa` 経由でAppKitへ通知します。閉鎖はネイティブ要素の更新前に内側から、開く通知は更新後に外側から送ります。外部AXで親・子メニューを開いた順、2段階の閉鎖、親項目とTreeの行へのフォーカス復帰を確認しました。
 
-外部AXで行の `AXActionNames` を取得すると、AccessKit C 0.23.0のmacOS接続は `AXPick` と `AXPress` を返します。展開・折りたたみと `AXShowMenu` が必要なホストでは、`libcocoa` のキャンバスAXへ開閉状態・操作とメニュー表示のCコールバックを追加する案を比較します。デモはキーボードと押下可能なメニュー項目から操作できます。
+`ab_macos_attach_canvas` を使うと `libcocoa` のキャンバスにネイティブのツリーを接続できます。外部AXで `AXDisclosing` の設定による展開・折りたたみ、再表示した子行の要素ID、親行・子メニューの `AXShowMenu`、無効項目の操作拒否、チェックマーク、Esc後のフォーカス復帰を確認しました。この接続がmacOSデモの既定です。
+
+従来の `ab_macos_attach` はAccessKit接続を使い続けます。同じデモを `open -n "$BUILD_DIR/macos/accessibilitybridge_demo.app" --args --accesskit` で起動すると比較できます。AccessKit C 0.23.0では行の `AXShowMenu` を公開せず、`AXDisclosing` は書き込み可能な属性に含まれません。
 
 ### Win32のUI Automation
 
