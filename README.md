@@ -62,4 +62,20 @@ open "$BUILD_DIR/macos/accessibilitybridge_demo.app"
 
 macOS 15.8.3 arm64で共通コア、記録用バックエンド、macOS接続、移設した両パッケージをCTestで確認しました。外部AXではTree、操作不能な項目、チェック変更、子メニュー、遅延操作の破棄とEsc後のフォーカスを照合しました。VoiceOverを稼働させて外部AXで子メニューを開くと、字幕がサブメニューを認識し、Esc後に親項目とTreeへ戻りました。VoiceOverのキー操作だけで無効項目に移動し、子メニューを開く操作は未確認です。
 
-外部AXで行の `AXActionNames` を取得すると、AccessKit C 0.23.0のmacOS接続は `AXPick` と `AXPress` を返します。展開・折りたたみと `AXShowMenu` が必要なホストでは、`libcocoa` のキャンバスAXへ開閉状態・操作とメニュー表示のCコールバックを追加する案を比較します。デモはキーボードと押下可能なメニュー項目から操作できます。Win32 UI AutomationとLinux AT-SPIは後続のバックエンド候補です。
+外部AXで行の `AXActionNames` を取得すると、AccessKit C 0.23.0のmacOS接続は `AXPick` と `AXPress` を返します。展開・折りたたみと `AXShowMenu` が必要なホストでは、`libcocoa` のキャンバスAXへ開閉状態・操作とメニュー表示のCコールバックを追加する案を比較します。デモはキーボードと押下可能なメニュー項目から操作できます。
+
+### Win32のUI Automation
+
+`ACCESSIBILITYBRIDGE_WIN32=ON` を指定し、AccessKit C 0.23.0の展開先を `CMAKE_PREFIX_PATH` に含めます。パッケージ利用側では `find_package(accessibilitybridge CONFIG REQUIRED COMPONENTS win32)` と `accessibilitybridge::win32` を使います。AccessKitの配布アーカイブをヘッダーとプラットフォームごとのハッシュで照合します。
+
+ウィンドウを所有するスレッドで `ab_win32_attach` を呼び、接続が終わったら `ab_win32_detach` を呼びます。アダプターが `WM_GETOBJECT` に応じ、論理矩形を対象ウィンドウのDPIで変換します。UI Automationから別スレッドで届く操作はウィンドウのメッセージで所有スレッドへ戻し、IDと操作可否を再検証します。アダプター内の座標変換を利用するため、呼び出し元はウィンドウ内の論理点を渡します。
+
+`accessibilitybridge_win32_test` は実ウィンドウを開き、別プロセスのUI Automationから役割、無効状態、DPIを反映した矩形、チェックの実行と更新後の状態を照合します。LLVM-MinGWでのx64ビルドをWindows 11 ARM64（ビルド26100.1742）のx64エミュレーションで実行し、96 DPIで照合しました。
+
+### LinuxのAT-SPI
+
+`ACCESSIBILITYBRIDGE_LINUX=ON` を指定し、AccessKit C 0.23.2の展開先を `CMAKE_PREFIX_PATH` に含めます。Linuxでは無効状態の修正を含むこの版の公式x86／x64アーカイブを固定します。インストール後は `find_package(accessibilitybridge CONFIG REQUIRED COMPONENTS linux)` と `accessibilitybridge::linux` を使います。 [公式配布物](https://github.com/AccessKit/accesskit-c/releases/tag/0.23.2) · [AT-SPIの無効状態の修正](https://github.com/AccessKit/accesskit/pull/788)
+
+`ab_linux_attach` で接続し、ホストのイベントループで `ab_linux_event_fd` の読み取り可能状態を監視して `ab_linux_dispatch` を所有スレッドから呼びます。AccessKitの別スレッドのコールバックへ初回のツリーを渡し、操作は所有スレッドへの配送後にIDと状態を再検証します。Waylandではウィンドウ内の論理座標を渡します。切断・破棄の前にイベントループから監視対象を外します。
+
+`ACCESSIBILITYBRIDGE_LINUX_EXTERNAL_TEST=ON` はlibatspiを使う別プロセスから、行の役割・矩形、無効項目、チェック変更、子メニューと終了後のフォーカスを取得します。試験にはlibatspiとGIOの開発ファイル、`dbus-run-session`、AT-SPIの利用者向けバスサービスが必要です。移設したパッケージの試験では `tests/consumer` に `-DUSE_LINUX=ON` を指定します。
